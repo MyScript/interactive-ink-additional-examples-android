@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string translatable="false" name="preference_debug_key">preference_debug_key</string>
+    <string translatable="false" name="preference_superimposed_key">preference_superimposed_key</string>
+    <string translatable="false" name="preference_language_key">preference_language_key</string>
+
+    <string translatable="false" name="preference_language_english">en_US</string>
+    <string translatable="false" name="preference_language_chinese">zh_CN</string>
+    <string translatable="false" name="preference_language_default">@string/preference_language_english</string>
+
+    <string-array name="preference_translate_languages_values">
+        <item>en_US</item>
+        <item>zh_CN</item>
+    </string-array>
+
+</resources>
