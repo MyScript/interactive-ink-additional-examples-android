@@ -1,7 +1,7 @@
 // Copyright MyScript. All rights reserved.
 
 object Versions {
-    const val android_gradle_plugin = "8.13.2"
+    const val android_gradle_plugin = "9.2.1"
 
     const val kotlin = "2.0.21"
 
