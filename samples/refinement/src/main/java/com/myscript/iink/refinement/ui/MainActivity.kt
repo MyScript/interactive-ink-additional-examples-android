@@ -90,7 +90,6 @@ class MainActivity : AppCompatActivity() {
         inkViewModel.recognitionFeedback.observe(this, ::onRecognitionUpdate)
         inkViewModel.iinkModel.observe(this, ::onIInkModelUpdate)
         inkViewModel.editorHistoryState.observe(this, ::onUndoRedoStateUpdate)
-        inkViewModel.historyChange.observe(this, ::onHistoryChange)
         inkViewModel.iinkJIIX.observe(this, ::onIInkJIIXUpdate)
     }
 
@@ -373,19 +372,7 @@ class MainActivity : AppCompatActivity() {
     private fun onUndoRedoStateUpdate(editorHistoryState: EditorHistoryState) {
         with(binding) {
             undoBtn.isEnabled = editorHistoryState.canUndo
-            undoBtn.alpha = if (editorHistoryState.canUndo) 1f else DISABLED_ALPHA
             redoBtn.isEnabled = editorHistoryState.canRedo
-            redoBtn.alpha = if (editorHistoryState.canRedo) 1f else DISABLED_ALPHA
-        }
-    }
-
-    private fun onHistoryChange(historyChange: HistoryChange) {
-        synchronized(strokeLock) {
-            // Strokes that left the model must not keep a refinement verdict attached to them, and a
-            // stroke an undo brought back becomes a refinement candidate again: undoing a refinement
-            // that fired too early, writing the rest and refining the whole thing is a valid scenario.
-            refinedStrokes -= historyChange.removedStrokeIds
-            unrefinableStrokes -= historyChange.removedStrokeIds
         }
     }
 
