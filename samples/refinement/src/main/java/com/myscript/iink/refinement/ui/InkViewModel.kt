@@ -73,12 +73,14 @@ data class RecognitionFeedback(
 
 enum class EditorHistoryAction {
     ADD,
-    REMOVE
+    REMOVE,
+    REPLACE
 }
 
 data class EditorHistoryItem(
     val editorHistoryAction: EditorHistoryAction,
-    val strokes: List<GoogleInkStroke>,
+    val addedStrokes: List<GoogleInkStroke> = listOf(),
+    val removedStrokes: List<GoogleInkStroke> = listOf(),
     val iinkHistoryId: String
 )
 
@@ -228,7 +230,7 @@ class InkViewModel(
                     offscreenEditor?.erase(strokeIdsToErase)
                 }
                 removeGestureFromUndoRedoStack(gestureStrokeId)
-                _editorHistoryState.value = addToUndoRedoStack(EditorHistoryAction.REMOVE, strokesToRemove, iinkHistoryId())
+                _editorHistoryState.value = pushRemovedStrokesToUndoRedoStack(strokesToRemove, iinkHistoryId())
 
                 _strokes.value = remainingStrokes
             }
@@ -302,7 +304,7 @@ class InkViewModel(
                     remainingStrokes.addAll(brushes)
                 }
                 removeGestureFromUndoRedoStack(gestureStrokeId)
-                _editorHistoryState.value = addToUndoRedoStack(EditorHistoryAction.REMOVE, strokesToRemove, iinkHistoryId())
+                _editorHistoryState.value = pushRemovedStrokesToUndoRedoStack(strokesToRemove, iinkHistoryId())
 
                 _strokes.value = remainingStrokes
             }
@@ -483,8 +485,16 @@ class InkViewModel(
         }
     }
 
-    private fun addToUndoRedoStack(action: EditorHistoryAction, strokes: List<GoogleInkStroke>, iinkHistoryId: String): EditorHistoryState {
-        return addToUndoRedoStack(listOf(EditorHistoryItem(action, strokes, iinkHistoryId)))
+    private fun pushAddedStrokesToUndoRedoStack(strokes: List<GoogleInkStroke>, iinkHistoryId: String): EditorHistoryState {
+        return addToUndoRedoStack(listOf(EditorHistoryItem(EditorHistoryAction.ADD, addedStrokes = strokes, iinkHistoryId = iinkHistoryId)))
+    }
+
+    private fun pushRemovedStrokesToUndoRedoStack(strokes: List<GoogleInkStroke>, iinkHistoryId: String): EditorHistoryState {
+        return addToUndoRedoStack(listOf(EditorHistoryItem(EditorHistoryAction.REMOVE, removedStrokes = strokes, iinkHistoryId = iinkHistoryId)))
+    }
+
+    private fun pushReplacedStrokesToUndoRedoStack(strokesToAdd: List<GoogleInkStroke>, strokesToRemove: List<GoogleInkStroke>, iinkHistoryId: String): EditorHistoryState {
+        return addToUndoRedoStack(listOf(EditorHistoryItem(EditorHistoryAction.REPLACE, strokesToAdd, strokesToRemove, iinkHistoryId)))
     }
 
     private fun addToUndoRedoStack(editorHistoryItems: List<EditorHistoryItem>): EditorHistoryState {
@@ -543,7 +553,7 @@ class InkViewModel(
             run gestureFinder@{
                 undoRedoStack.asReversed().forEach { historyItems ->
                     historyItems.forEach { item ->
-                        if (item.strokes.any { it.id == gestureId }) {
+                        if (item.addedStrokes.any { it.id == gestureId }) {
                             undoRedoStack.remove(historyItems)
                             return@gestureFinder
                         }
@@ -569,8 +579,12 @@ class InkViewModel(
             undoItems.forEach { item ->
                 val initialStrokes = strokes.value ?: emptyList()
                 _strokes.value = when (item.editorHistoryAction) {
-                    EditorHistoryAction.ADD -> removeStrokesForUndoRedo(initialStrokes, item.strokes)
-                    EditorHistoryAction.REMOVE -> addStrokesForUndoRedo(initialStrokes, item.strokes)
+                    EditorHistoryAction.ADD -> removeStrokesForUndoRedo(initialStrokes, item.addedStrokes)
+                    EditorHistoryAction.REMOVE -> addStrokesForUndoRedo(initialStrokes, item.removedStrokes)
+                    EditorHistoryAction.REPLACE -> {
+                        val updatedStrokes = removeStrokesForUndoRedo(initialStrokes, item.addedStrokes)
+                        addStrokesForUndoRedo(updatedStrokes, item.removedStrokes)
+                    }
                 }
 
                 var continueUndoing = true
@@ -597,8 +611,12 @@ class InkViewModel(
             redoItems.forEach { item ->
                 val initialStrokes = strokes.value ?: emptyList()
                 _strokes.value = when (item.editorHistoryAction) {
-                    EditorHistoryAction.ADD -> addStrokesForUndoRedo(initialStrokes, item.strokes)
-                    EditorHistoryAction.REMOVE -> removeStrokesForUndoRedo(initialStrokes, item.strokes)
+                    EditorHistoryAction.ADD -> addStrokesForUndoRedo(initialStrokes, item.addedStrokes)
+                    EditorHistoryAction.REMOVE -> removeStrokesForUndoRedo(initialStrokes, item.removedStrokes)
+                    EditorHistoryAction.REPLACE -> {
+                        val updatedStrokes = removeStrokesForUndoRedo(initialStrokes, item.removedStrokes)
+                        addStrokesForUndoRedo(updatedStrokes, item.addedStrokes)
+                    }
                 }
 
                 do {
@@ -752,7 +770,7 @@ class InkViewModel(
                 strokeIdsMapping[strokeId] = stroke.id
             }
 
-            _editorHistoryState.value = addToUndoRedoStack(EditorHistoryAction.ADD, listOf(stroke), iinkHistoryId())
+            _editorHistoryState.value = pushAddedStrokesToUndoRedoStack(listOf(stroke), iinkHistoryId())
 
         }
     }
@@ -769,16 +787,14 @@ class InkViewModel(
         val googleInkStrokesToAdd = pointerEventList.map { pointerEvents -> GoogleInkStroke.fromPointerEvents(pointerEvents, displayMetrics, refined = true) }
 
         viewModelScope.launch(uiDispatcher) {
-            val googleInkStrokesToRemove = strokeIdsMapping.filter { it.key in itemIdsToReplace }.map { it.value }
+            val googleInkStrokeIdsToRemove = strokeIdsMapping.filter { it.key in itemIdsToReplace }.map { it.value }
+            val googleInkStrokesToRemove = (_strokes.value?.toMutableList()?.filter { it.id in googleInkStrokeIdsToRemove }?: listOf())
 
-            val newStrokes = (_strokes.value?.toMutableList()?.filter { it.id !in googleInkStrokesToRemove }?: listOf()) + googleInkStrokesToAdd
+            val newStrokes = (_strokes.value?.toMutableList()?.filter { it.id !in googleInkStrokeIdsToRemove }?: listOf()) + googleInkStrokesToAdd
 
             val pxPointerEvents = pointerEvents.map {
                 PointerEvent(it.eventType, converter.x_mm2px(it.x), converter.y_mm2px(it.y), it.t, it.f, it.pointerType, it.pointerId)
             }
-
-            // Park the refined away strokes so that undoing the refinement restores them as they were.
-//            retireStrokes(itemIdsToReplace, _strokes.value ?: emptyList())
 
             offscreenEditor?.replaceStrokes(itemIdsToReplace.toTypedArray(), pxPointerEvents.toTypedArray())?.asIterable()?.forEachIndexed { index, strokeId ->
                 strokeIdsMapping[strokeId] = googleInkStrokesToAdd[index].id
@@ -786,8 +802,8 @@ class InkViewModel(
 
             onBeforeUpdate?.invoke(googleInkStrokesToAdd.map { it.id }.toSet())
             _strokes.value = newStrokes
-//             A replace is a single iink step, so the whole refinement is undone in one go.
-//            recordHistoryStep()
+
+            _editorHistoryState.value = pushReplacedStrokesToUndoRedoStack(googleInkStrokesToAdd, googleInkStrokesToRemove, iinkHistoryId())
         }
         return googleInkStrokesToAdd.map { it.id }
     }
