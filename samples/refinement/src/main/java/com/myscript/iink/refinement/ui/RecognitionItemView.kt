@@ -51,7 +51,6 @@ class RecognitionItemView(context: Context, private val item: RecognitionItem) :
                     color = when(item.type) {
                         BlockType.TEXT -> TEXT_COLOR
                         BlockType.MATH -> MATH_COLOR
-                        BlockType.SOLVING -> SOLVER_COLOR
                     }
                 }
             )
@@ -69,7 +68,6 @@ class RecognitionItemView(context: Context, private val item: RecognitionItem) :
                 when(item.type) {
                     BlockType.TEXT -> "abc"
                     BlockType.MATH -> "Σ"
-                    BlockType.SOLVING -> "="
                 },
                 box.x + 5,
                 box.y + (textPaint.descent() - textPaint.ascent()) / 2,
@@ -77,29 +75,14 @@ class RecognitionItemView(context: Context, private val item: RecognitionItem) :
                     color = when(item.type) {
                         BlockType.TEXT -> TEXT_COLOR
                         BlockType.MATH -> MATH_COLOR
-                        BlockType.SOLVING -> SOLVER_COLOR
                     }
                 }
             )
-
-            if (item.type == BlockType.SOLVING && item.strokes.isNotEmpty()) {
-                item.strokes.forEach { stroke ->
-                    if (stroke.points.isNotEmpty()) {
-                        solvingPath.reset()
-                        solvingPath.moveTo(stroke.points[0].x, stroke.points[0].y)
-                        for (i in 1 until stroke.points.size) {
-                            solvingPath.lineTo(stroke.points[i].x, stroke.points[i].y)
-                        }
-                        canvas.drawPath(solvingPath, solvingPaint)
-                    }
-                }
-            }
         }
     }
 
     companion object {
         private const val TEXT_COLOR = Color.RED
         private const val MATH_COLOR = Color.BLUE
-        private const val SOLVER_COLOR = Color.GREEN
     }
 }

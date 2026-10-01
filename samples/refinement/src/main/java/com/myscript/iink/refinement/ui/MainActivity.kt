@@ -3,15 +3,10 @@
 package com.myscript.iink.refinement.ui
 
 import android.annotation.SuppressLint
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.os.Bundle
-import android.text.method.ScrollingMovementMethod
 import android.util.Log
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup.LayoutParams.MATCH_PARENT
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.webkit.WebSettings
 import android.webkit.WebViewClient
 import android.widget.SeekBar
@@ -19,8 +14,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ShareCompat
-import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
@@ -32,7 +25,6 @@ import com.google.gson.JsonObject
 import com.google.ink.GoogleInkStroke
 import com.google.ink.GoogleInkStrokeView
 import com.myscript.iink.MimeType
-import com.myscript.iink.refinement.R
 import com.myscript.iink.refinement.databinding.DialogGenerationSettingsBinding
 import com.myscript.iink.refinement.databinding.MainActivityBinding
 import com.myscript.iink.refinement.generation.GenerationProfile
@@ -44,7 +36,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
@@ -90,7 +81,6 @@ class MainActivity : AppCompatActivity() {
         inkViewModel.recognitionFeedback.observe(this, ::onRecognitionUpdate)
         inkViewModel.iinkModel.observe(this, ::onIInkModelUpdate)
         inkViewModel.editorHistoryState.observe(this, ::onUndoRedoStateUpdate)
-        inkViewModel.iinkJIIX.observe(this, ::onIInkJIIXUpdate)
     }
 
     override fun onStart() {
@@ -114,30 +104,6 @@ class MainActivity : AppCompatActivity() {
                 cancelRefinement()
                 lastProfile = GenerationProfile()
             }
-            exportBtn.setOnClickListener {
-                inkViewModel.saveInk {
-                    val iinkFile = inkViewModel.contentFile
-                    val exportedFile = File(cacheDir, iinkFile.name)
-                    iinkFile.copyTo(exportedFile, true)
-
-                    val jiixFile = File(cacheDir, "export.jiix").apply {
-                        delete()
-                        printWriter().use { out ->
-                            out.print(iinkJiix.text)
-                        }
-                    }
-
-                    val authority = "com.myscript.iink.offscreen.demo.export"
-                    val iinkUri = FileProvider.getUriForFile(this@MainActivity, authority, exportedFile)
-                    val jiixUri = FileProvider.getUriForFile(this@MainActivity, authority, jiixFile)
-
-                    ShareCompat.IntentBuilder(this@MainActivity)
-                            .setType("*/*")
-                            .addStream(iinkUri)
-                            .addStream(jiixUri)
-                            .startChooser()
-                }
-            }
 
             recognitionSwitch.setOnCheckedChangeListener { _, isChecked ->
                 inkViewModel.toggleRecognition(isVisible = isChecked)
@@ -145,48 +111,7 @@ class MainActivity : AppCompatActivity() {
             iinkModelPreviewSwitch.setOnCheckedChangeListener { _, isChecked ->
                 iinkModelPreviewLayout.visibility = if (isChecked) View.VISIBLE else View.GONE
             }
-            iinkJiixSwitch.setOnCheckedChangeListener { _, isChecked ->
-                iinkJiixLayout.visibility = if (isChecked) View.VISIBLE else View.GONE
-            }
             settingsBtn.setOnClickListener { showGenerationSettings() }
-            iinkJiix.movementMethod = ScrollingMovementMethod()
-            iinkJiix.setOnLongClickListener {
-                // Copy the text to the clipboard
-                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                val clip = ClipData.newPlainText("jiix", iinkJiix.text)
-                clipboard.setPrimaryClip(clip)
-
-                val initialDimen = resources.getDimension(R.dimen.iink_model_preview_size).toInt()
-                if (iinkJiixLayout.layoutParams.width == initialDimen) {
-                    iinkContainer.layoutParams = iinkContainer.layoutParams.apply {
-                        height = MATCH_PARENT
-                        width = MATCH_PARENT
-                    }
-                    iinkJiixLayout.layoutParams = iinkJiixLayout.layoutParams.apply {
-                        height = MATCH_PARENT
-                        width = MATCH_PARENT
-                    }
-
-                    iinkJiix.post {
-                        iinkJiix.text = inkViewModel.fullJIIX
-                    }
-                } else {
-                    iinkContainer.layoutParams = iinkContainer.layoutParams.apply {
-                        height = WRAP_CONTENT
-                        width = WRAP_CONTENT
-                    }
-                    iinkJiixLayout.layoutParams = iinkJiixLayout.layoutParams.apply {
-                        height = initialDimen
-                        width = initialDimen
-                    }
-
-                    iinkJiix.post {
-                        iinkJiix.text = inkViewModel.iinkJIIX.value
-                    }
-                }
-
-                true
-            }
         }
     }
 
@@ -376,11 +301,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun onIInkJIIXUpdate(jiixExport: String) {
-        binding.iinkJiix.text = jiixExport
-        binding.iinkJiix.scrollTo(0, 0)
-    }
-
     /**
      * Listen for strokes from GoogleInkStrokeView
      */
@@ -505,7 +425,5 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
-        private const val JIIX_EXPORT_FILENAME = "refinement_export.jiix"
-        private const val DISABLED_ALPHA = 0.3f
     }
 }

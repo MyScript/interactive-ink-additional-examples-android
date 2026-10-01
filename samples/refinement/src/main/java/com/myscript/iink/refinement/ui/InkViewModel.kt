@@ -33,7 +33,6 @@ import com.myscript.iink.refinement.data.InkRepository
 import com.myscript.iink.refinement.data.InkRepositoryImpl
 import com.myscript.iink.refinement.ink.serialization.jiix.BoundingBox
 import com.myscript.iink.refinement.ink.serialization.jiix.RecognitionRoot
-import com.myscript.iink.refinement.ink.serialization.jiix.SolverRoot
 import com.myscript.iink.refinement.ink.serialization.jiix.toScreenCoordinates
 import com.myscript.iink.refinement.ink.serialization.json
 import com.myscript.iink.refinement.ink.serialization.parseJson
@@ -51,8 +50,7 @@ import java.util.concurrent.Executors
 
 enum class BlockType {
     TEXT,
-    MATH,
-    SOLVING
+    MATH
 }
 
 data class Stroke(
@@ -127,12 +125,6 @@ class InkViewModel(
     private val _iinkModel: MutableLiveData<String> = MutableLiveData(EMPTY_HTML)
     val iinkModel: LiveData<String>
         get() = _iinkModel
-
-    private val _iinkJIIX: MutableLiveData<String> = MutableLiveData()
-    val iinkJIIX: LiveData<String>
-        get() = _iinkJIIX
-
-    var fullJIIX = ""
 
     var offscreenEditor by autoCloseable<OffscreenEditor>()
     private var currentPart by autoCloseable<ContentPart>()
@@ -346,61 +338,11 @@ class InkViewModel(
 
                         recognitionRoot.elements?.forEach { element ->
                             if (element.expressions != null) {
-
-                                val isSolvable = try {
-                                    offscreenEditor?.mathSolverController?.getAvailableActions(element.id)?.contains("numerical-computation") == true
-                                } catch (e: IllegalArgumentException) {
-                                    false
-                                }
-
-                                // If possible, get solver output and strokes.
-                                if (isSolvable) {
-                                    val solverJIIX = offscreenEditor?.mathSolverController?.getActionOutput(element.id, "numerical-computation", MimeType.JIIX, engine?.createParameterSet()?.apply {
-                                        setBoolean("export.jiix.strokes", true)
-                                        setStringArray("math.solver.numerical-computation", arrayOf("at-right-of-equal-sign"))
-                                        setBoolean("math.solver.enable-syntactic-correction", false)
-                                        setBoolean("math.solver.display-implicit-multiply", false)
-                                    })
-
-                                    val solverRoot = Gson().fromJson(solverJIIX, SolverRoot::class.java)
-                                    if (solverRoot.type == "Math") {
-                                        solverRoot.expressions?.forEach { expression ->
-                                            expression.operands?.forEach { operand ->
-                                                if (operand.solverOutput) {
-                                                    val strokes = mutableListOf<Stroke>()
-                                                    operand.items?.forEach loop@{ item ->
-                                                        val xPoints = item.X ?: return@loop
-                                                        val yPoints = item.Y ?: return@loop
-                                                        val converter = converter ?: return@loop
-
-                                                        val points = mutableListOf<PointF>()
-                                                        for (index in xPoints.indices) {
-                                                        points.add(PointF(
-                                                                converter.x_mm2px(xPoints[index]),
-                                                                converter.y_mm2px(yPoints[index])))
-                                                        }
-                                                        strokes.add(Stroke(points))
-                                                    }
-
-                                                recognitionResult.add(
-                                                    RecognitionItem(
-                                                        text = operand.label ?: "",
-                                                        type = BlockType.SOLVING,
-                                                        boundingBox = operand.boundingBox?.toScreenCoordinates(converter),
-                                                        strokes = strokes
-                                                    )
-                                                )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                            recognitionResult.add(RecognitionItem(
-                                text = "",
-                                type = BlockType.MATH,
-                                boundingBox = element.boundingBox.toScreenCoordinates(converter)
-                            ))
+                                recognitionResult.add(RecognitionItem(
+                                    text = "",
+                                    type = BlockType.MATH,
+                                    boundingBox = element.boundingBox.toScreenCoordinates(converter)
+                                ))
                             }
                             if (element.words != null) {
                             recognitionResult.addAll(
@@ -418,25 +360,6 @@ class InkViewModel(
                         recognitionResult
                     }
                 })
-
-                _iinkJIIX.value = withContext(defaultDispatcher) {
-                    val engine = engine ?: return@withContext ""
-
-                    offscreenEditor?.export_(emptyArray(), MimeType.JIIX, engine.createParameterSet().apply {
-                        setBoolean("export.jiix.strokes", false)
-                        setBoolean("export.jiix.bounding-box", false)
-                        setBoolean("export.jiix.glyphs", false)
-                        setBoolean("export.jiix.primitives", false)
-                        setBoolean("export.jiix.text.chars", false)
-                        setBoolean("export.jiix.text.words", false)
-
-                    })
-                } ?: ""
-
-                fullJIIX = withContext(defaultDispatcher) {
-                    offscreenEditor?.export_(emptyArray(), MimeType.JIIX, engine?.createParameterSet())
-                }  ?: ""
-
             }
         }
 
