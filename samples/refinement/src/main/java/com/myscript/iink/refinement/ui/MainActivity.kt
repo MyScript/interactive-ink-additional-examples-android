@@ -29,6 +29,7 @@ import com.myscript.iink.refinement.databinding.DialogGenerationSettingsBinding
 import com.myscript.iink.refinement.databinding.MainActivityBinding
 import com.myscript.iink.refinement.generation.GenerationProfile
 import com.myscript.iink.refinement.generation.GenerationSettings
+import com.myscript.iink.refinement.generation.RefinementStrength
 import com.myscript.iink.refinement.generation.GenerationViewModel
 import com.myscript.iink.refinement.generation.GenerationViewModelFactory
 import kotlinx.coroutines.Dispatchers
@@ -116,7 +117,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
-        // Dismissing here also applies its settings, while this activity is still valid.
+        // Dismissing here avoids leaking the dialog window, its settings are already persisted.
         settingsDialog?.dismiss()
 
         inkViewModel.saveInk {
@@ -361,10 +362,6 @@ class MainActivity : AppCompatActivity() {
         return ids
     }
 
-    private fun getBootstrapValueText(progress: Int): String {
-        return if (progress == 0) "Off" else "${progress - 1}"
-    }
-
     private fun showGenerationSettings() {
         if (settingsDialog != null) return
 
@@ -373,22 +370,21 @@ class MainActivity : AppCompatActivity() {
 
         with(dialogBinding) {
             // Session parameters: they are read at each refinement, so persisting them as they change is enough.
-            fidelityReadability.max = GenerationSettings.Companion.FIDELITY_READABILITY_STEP_COUNT
-            fidelityReadability.progress = settings.fidelityVsReadabilityStep
-            fidelityReadabilityValue.text = formatFidelityVsReadability(fidelityReadability.progress)
-            fidelityReadability.setOnSeekBarChangeListener(onSeekBarProgress { progress ->
-                fidelityReadabilityValue.text = formatFidelityVsReadability(progress)
-                settings.fidelityVsReadabilityStep = progress
+            stylizationStrength.max = GenerationSettings.STYLIZATION_STRENGTH_STEP_COUNT
+            stylizationStrength.progress = settings.stylizationStrengthStep
+            stylizationStrengthValue.text = formatStylizationStrength(stylizationStrength.progress)
+            stylizationStrength.setOnSeekBarChangeListener(onSeekBarProgress { progress ->
+                stylizationStrengthValue.text = formatStylizationStrength(progress)
+                settings.stylizationStrengthStep = progress
             })
 
-            // Init parameter: only taken into account by the next generator, created when this panel closes.
-            bootstrapStepCount.max = GenerationSettings.Companion.BOOTSTRAP_STEP_COUNT_MAX
-            bootstrapStepCount.progress = if (!settings.enableInkBootstrap) 0 else settings.bootstrapStepCount + 1
-            bootstrapStepCountValue.text = getBootstrapValueText(bootstrapStepCount.progress)
-            bootstrapStepCount.setOnSeekBarChangeListener(onSeekBarProgress { progress ->
-                bootstrapStepCountValue.text = getBootstrapValueText(progress)
-                settings.bootstrapStepCount = progress - 1
-                settings.enableInkBootstrap = progress > 0
+            refinementStrength.max = RefinementStrength.entries.size - 1
+            refinementStrength.progress = settings.refinementStrength.ordinal
+            refinementStrengthValue.text = settings.refinementStrength.label
+            refinementStrength.setOnSeekBarChangeListener(onSeekBarProgress { progress ->
+                val strength = RefinementStrength.fromOrdinal(progress)
+                refinementStrengthValue.text = strength.label
+                settings.refinementStrength = strength
             })
         }
 
@@ -398,15 +394,7 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton(android.R.string.ok, null)
                 .create()
                 .apply {
-                    setOnDismissListener {
-                        settingsDialog = null
-                        if (generationViewModel.isBootstrapStepCountStale) {
-                            // Cancel the whole refinement rather than just the generation, so that its
-                            // strokes are refined again later instead of being marked as unrefinable.
-                            cancelRefinement()
-                            generationViewModel.applyBootstrapStepCount()
-                        }
-                    }
+                    setOnDismissListener { settingsDialog = null }
                     show()
                 }
     }
@@ -419,9 +407,9 @@ class MainActivity : AppCompatActivity() {
         override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
     }
 
-    private fun formatFidelityVsReadability(progress: Int): String =
+    private fun formatStylizationStrength(progress: Int): String =
             String.format(Locale.US, "%.1f",
-                    progress / GenerationSettings.Companion.FIDELITY_READABILITY_STEP_COUNT.toDouble())
+                    progress / GenerationSettings.STYLIZATION_STRENGTH_STEP_COUNT.toDouble())
 
     companion object {
         private const val TAG = "MainActivity"

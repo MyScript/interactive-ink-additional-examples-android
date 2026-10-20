@@ -14,7 +14,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Handwriting profile"
+            android:text="Stylization strength"
             android:textAllCaps="true"
             android:textStyle="bold"
             android:textSize="12sp"
@@ -31,12 +31,12 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Fidelity"
+                android:text="Profile"
                 android:textColor="?android:attr/textColorPrimary"
                 tools:ignore="HardcodedText" />
 
             <SeekBar
-                android:id="@+id/fidelity_readability"
+                android:id="@+id/stylization_strength"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -45,12 +45,12 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Readability"
+                android:text="Stylized"
                 android:textColor="?android:attr/textColorPrimary"
                 tools:ignore="HardcodedText" />
 
             <TextView
-                android:id="@+id/fidelity_readability_value"
+                android:id="@+id/stylization_strength_value"
                 android:layout_width="36dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
@@ -69,7 +69,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Handwriting refinement"
+            android:text="Refinement strength"
             android:textAllCaps="true"
             android:textStyle="bold"
             android:textSize="12sp"
@@ -86,26 +86,33 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Ink Matching"
+                android:text="Ink"
                 android:textColor="?android:attr/textColorPrimary"
                 tools:ignore="HardcodedText" />
 
             <SeekBar
-                android:id="@+id/bootstrap_step_count"
+                android:id="@+id/refinement_strength"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:layout_marginHorizontal="8dp" />
 
             <TextView
-                android:id="@+id/bootstrap_step_count_value"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:minWidth="24dp"
+                android:text="Generated"
+                android:textColor="?android:attr/textColorPrimary"
+                tools:ignore="HardcodedText" />
+
+            <TextView
+                android:id="@+id/refinement_strength_value"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="56dp"
                 android:layout_marginStart="8dp"
                 android:gravity="end"
                 android:textColor="?android:attr/textColorPrimary"
-                tools:text="2" />
+                tools:text="Medium" />
 
         </LinearLayout>
 

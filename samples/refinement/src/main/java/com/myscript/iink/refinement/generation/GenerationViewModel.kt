@@ -7,7 +7,6 @@ import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.viewModelScope
 import com.myscript.iink.Engine
 import com.myscript.iink.HandwritingGenerator
 import com.myscript.iink.MimeType
@@ -15,7 +14,6 @@ import com.myscript.iink.PointerEvent
 import com.myscript.iink.refinement.InkApplication
 import com.myscript.iink.graphics.Transform
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -38,55 +36,15 @@ class GenerationViewModel(
     val settings: GenerationSettings
 ) : AndroidViewModel(application) {
 
-    // Guards the generator reference itself and not only its content: the generator is recreated
-    // whenever a `handwriting-generation.init.*` setting changes, so synchronizing on the instance
-    // would not serialize a generation against such a swap.
+    // Guards the generator against a concurrent close while a generation or a profile build uses it.
     private val generatorLock = Any()
 
     private var generator: HandwritingGenerator? = null
 
-    private var appliedBootstrapStepCount = -1
-
-    /** Whether the persisted bootstrap amount no longer matches the one the generator was created with. */
-    val isBootstrapStepCountStale: Boolean
-        get() = settings.bootstrapStepCount != appliedBootstrapStepCount
-
     init {
         engine.configuration.setString("handwriting-generation.init.resource","mul_Latn-hw-gen.res")
         synchronized(generatorLock) {
-            createGenerator(settings.bootstrapStepCount)
-        }
-    }
-
-    // Must be called while holding `generatorLock`.
-    // Note that the engine configuration is shared: it is owned by the application, not by this ViewModel.
-    private fun createGenerator(bootstrapStepCount: Int) {
-        engine.configuration.setNumber(GenerationSettings.PROP_BOOTSTRAP_STEP_COUNT, bootstrapStepCount)
-        generator = engine.createHandwritingGenerator()
-        appliedBootstrapStepCount = bootstrapStepCount
-    }
-
-    /**
-     * Applies the persisted bootstrap amount, recreating the generator when needed: iink only reads
-     * `handwriting-generation.init.*` properties when the generator is created.
-     *
-     * Does nothing when the value did not change, and never runs on the calling thread so that a
-     * generation in progress cannot block the UI.
-     */
-    fun applyBootstrapStepCount() {
-        val bootstrapStepCount = settings.bootstrapStepCount
-        if (bootstrapStepCount == appliedBootstrapStepCount) return
-
-        // Outside of the lock, so that a generation waiting for the generator releases it promptly.
-        cancelGeneration()
-
-        viewModelScope.launch(Dispatchers.Default) {
-            synchronized(generatorLock) {
-                if (bootstrapStepCount == appliedBootstrapStepCount) return@synchronized
-                generator?.close()
-                generator = null
-                createGenerator(bootstrapStepCount)
-            }
+            generator = engine.createHandwritingGenerator()
         }
     }
 
@@ -136,8 +94,8 @@ class GenerationViewModel(
                 }
 
                 val sessionParameters = engine.createParameterSet().apply {
-                    setBoolean(GenerationSettings.PROP_ENABLE_INK_BOOTSTRAP, settings.enableInkBootstrap)
-                    setNumber(GenerationSettings.PROP_FIDELITY_VS_READABILITY, settings.fidelityVsReadability)
+                    setString(GenerationSettings.PROP_REFINEMENT_STRENGTH, settings.refinementStrength.value)
+                    setNumber(GenerationSettings.PROP_STYLIZATION_STRENGTH, settings.stylizationStrength)
                 }
 
                 generator.start("Text", handwritingProfile, sessionParameters)
