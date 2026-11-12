@@ -167,7 +167,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
-        if (ev?.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS && ev.action == MotionEvent.ACTION_DOWN) {
+        // Only putting the pen down on the canvas starts a new writing session: tapping the toolbar
+        // (settings, switches...) with the pen must not interrupt a refinement in progress.
+        if (ev?.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS && ev.action == MotionEvent.ACTION_DOWN && ev.isOnCanvas()) {
             cancelRefinement()
         }
 
