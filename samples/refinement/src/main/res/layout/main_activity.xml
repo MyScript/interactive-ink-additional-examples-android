@@ -81,6 +81,12 @@
                     android:layout_height="match_parent"
                     android:layout_weight="1"/>
 
+                <ProgressBar
+                    android:id="@+id/progress"
+                    android:visibility="gone"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"/>
+
                 <ImageView
                     android:id="@+id/settings_btn"
                     android:layout_width="48dp"
@@ -90,12 +96,6 @@
                     android:src="@drawable/ic_settings"
                     android:contentDescription="Generation settings"
                     tools:ignore="HardcodedText" />
-
-                <ProgressBar
-                    android:id="@+id/progress"
-                    android:visibility="gone"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"/>
 
             </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
