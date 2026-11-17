@@ -64,7 +64,7 @@ For more details on the sample, read more [here](samples/write-to-type/ReadMe.pd
 
 4. The offscreen-interactivity samples shows how to integrate MyScript iink SDK interactivity with your own rendering.
 It drives the content model by sending the captured strokes to iink SDK and keeps the incremental recognition principle and gesture notifications.
-This sample uses a third-party rendering library to manage the captured strokes and display its model, and get real-time recognition results and gesture notifications.
+This sample uses the Google Ink rendering library to manage the captured strokes and display its model, and get real-time recognition results and gesture notifications.
 
 5. The keyboard input sample shows a specific usage for the `Placeholder` feature. In this sample, you'll be able to input text by keyboard within an iink document, with minumum code.
 It shows how to manage switching from an Android view to an image managed by iink.
@@ -72,7 +72,9 @@ It shows how to manage switching from an Android view to an image managed by iin
 6. The handwriting generation sample demonstrates the use of MyScript's handwriting generation APIs. It shows how to generate ink from text input, in different styles, and how to create a style from your own handwriting.
 To use the handwriting generation, you must [contact our sales team](https://developer.myscript.com/contact-us/on-device-recognition).
 
-8. The recognizer sample is an example of how to integrate iink SDK without any user interface. It consists in processing a series of pointer events corresponding to already collected ink strokes and exporting the recognition result. It comes with four pointer events samples that correspond to four different content types "Text", "Math", "Diagram", "Mixed".
+7. The recognizer sample is an example of how to integrate iink SDK without any user interface. It consists in processing a series of pointer events corresponding to already collected ink strokes and exporting the recognition result. It comes with four pointer events samples that correspond to four different content types "Text", "Math", "Diagram", "Mixed".
+
+8. The refinement sample shows how to integrate MyScript refinement features, sometimes called "beautification". It is based on the OffscreenEditor and refines the handwriting after pen up.
 
 ## Documentation
 
