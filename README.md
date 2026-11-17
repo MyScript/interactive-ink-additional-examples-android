@@ -74,6 +74,8 @@ It shows how to manage switching from an Android view to an image managed by iin
 7. The handwriting generation sample demonstrates the use of MyScript's handwriting generation APIs. It shows how to generate ink from text input, in different styles, and how to create a style from your own handwriting.
 To use the handwriting generation, you must [contact our sales team](https://developer.myscript.com/contact-us/on-device-recognition).
 
+8. The recognizer sample is an example of how to integrate iink SDK without any user interface. It consists in processing a series of pointer events corresponding to already collected ink strokes and exporting the recognition result. It comes with four pointer events samples that correspond to four different content types "Text", "Math", "Diagram", "Mixed".
+
 ## Documentation
 
 A complete guide is available on [MyScript Developer Portal](https://developer.myscript.com/docs/interactive-ink/latest/android/).

@@ -12,6 +12,7 @@ gradle.ext.iinkResourcesURL = "https://download.myscript.com/iink/recognitionAss
 def projects = [
         // samples
         ':batch-mode-kotlin'          : file("$settingsDir/batch-mode"),
+        ':recognizer'                 : file("$settingsDir/recognizer"),
         ':exercise-assessment-kotlin' : file("$settingsDir/exercise-assessment"),
         ':search-sample-kotlin'       : file("$settingsDir/search"),
         ':write-to-type'              : file("$settingsDir/write-to-type"),
