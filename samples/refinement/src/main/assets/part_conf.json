@@ -1,0 +1,24 @@
+{
+  "lang": "mul_Latn",
+  "raw-content": {
+    "configuration": {
+      "analyzer": {
+        "bundle": "raw-content2",
+        "name": "standard"
+      },
+      "math": {
+        "bundle": "math2",
+        "name": "standard"
+      }
+    },
+    "classification": {
+      "types": [ "text", "drawing", "math", "shape" ]
+    },
+    "recognition": {
+      "types": [ "text", "math", "shape" ]
+    },
+    "pen": {
+      "gestures": [ "scratch-out", "strike-through" ]
+    }
+  }
+}
