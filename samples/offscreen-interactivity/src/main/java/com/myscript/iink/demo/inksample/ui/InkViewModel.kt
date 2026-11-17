@@ -372,10 +372,7 @@ class InkViewModel(
                                             expression.operands?.forEach { operand ->
                                                 if (operand.solverOutput) {
                                                     val strokes = strokesFromOperands(listOf(operand))
-
-                                                    if (strokes.isNotEmpty()) {
-                                                        recognitionResult.add(RecognitionItem(text = operand.label ?: "", type = BlockType.SOLVING, boundingBox = operand.boundingBox?.toScreenCoordinates(converter), strokes = strokes))
-                                                    }
+                                                    recognitionResult.add(RecognitionItem(text = operand.label ?: "", type = BlockType.SOLVING, boundingBox = operand.boundingBox?.toScreenCoordinates(converter), strokes = strokes))
                                                 }
                                             }
                                         }
@@ -429,8 +426,7 @@ class InkViewModel(
         private fun strokesFromOperands(operands: List<OperandSolver>): List<Stroke> {
             val strokes = mutableListOf<Stroke>()
             operands.forEach { operand ->
-                operand.items?.forEach loop@{ item ->
-                    if (item.id == "generated-stroke") {
+                    operand.items?.forEach loop@{ item ->
                         val xPoints = item.X ?: return@loop
                         val yPoints = item.Y ?: return@loop
                         val converter = converter ?: return@loop
@@ -441,7 +437,6 @@ class InkViewModel(
                         }
                         strokes.add(Stroke(points))
                     }
-                }
                 if (!operand.operands.isNullOrEmpty()) {
                     strokes.addAll(strokesFromOperands(operand.operands))
                 }
