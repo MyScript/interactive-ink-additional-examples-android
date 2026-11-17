@@ -68,8 +68,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-//        inkViewModel.displayMetrics = resources.displayMetrics
-
         // In the Microsoft surface Duo sample (which serves as basis for this demo), the code in InkView may require some time to prepare after a rotation.
         // If we do not account for this delay, the ViewModel may transmit the strokes prematurely,
         // at a time when the canvas is not yet available.

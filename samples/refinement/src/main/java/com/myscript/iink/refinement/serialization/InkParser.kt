@@ -39,7 +39,7 @@ fun List<GoogleInkStroke>.json(): String {
     }
 
     val inkRoot = InkRoot(
-        version = "4",
+        version = "3",
         type = "Drawing",
         id = "MainBlock",
         items = inkFormats
