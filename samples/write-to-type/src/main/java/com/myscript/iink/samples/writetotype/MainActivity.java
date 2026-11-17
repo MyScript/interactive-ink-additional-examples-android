@@ -7,6 +7,7 @@ package com.myscript.iink.samples.writetotype;
 import static androidx.core.view.WindowCompat.enableEdgeToEdge;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Vibrator;
 import android.text.method.ScrollingMovementMethod;
@@ -22,12 +23,14 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.OnApplyWindowInsetsListener;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.preference.PreferenceManager;
 
 import com.myscript.iink.Configuration;
 import com.myscript.iink.Engine;
 import com.myscript.iink.samples.writetotype.core.inkcapture.InkCaptureView;
 import com.myscript.iink.samples.writetotype.im.InputMethodEmulator;
 import com.myscript.iink.samples.writetotype.utils.ErrorActivity;
+import com.myscript.iink.samples.writetotype.utils.SettingsFragment;
 
 public class MainActivity extends AppCompatActivity implements WriteToTypeManager.OnDebugListener
 {
@@ -82,7 +85,10 @@ public class MainActivity extends AppCompatActivity implements WriteToTypeManage
     // It will be replaced by just calling of 'setIInkEngine()' and 'setLanguage' later on.
     inkCaptureView.post(() -> {
       mWriteToTypeManager.setIInkEngine(mEngine);
-      mWriteToTypeManager.setLanguage("en_US");
+
+      String language = PreferenceManager.getDefaultSharedPreferences(this).getString(getString(R.string.preference_language_key), getResources().getString(R.string.preference_language_default));
+      mWriteToTypeManager.setLanguage(language);
+
       mWriteToTypeManager.setCommitTimeout(500);
 
       final float scaleY = INCH_IN_MILLIMETER / getResources().getDisplayMetrics().ydpi;
@@ -136,19 +142,21 @@ public class MainActivity extends AppCompatActivity implements WriteToTypeManage
       mLogView.setText("");
     }
 
-    if (item.getItemId() == R.id.action_debug_view)
-    {
-      boolean isDebug = !mInputMethod.isDebug();
-      item.setTitle(isDebug ? R.string.menu_debug_on : R.string.menu_debug_off);
-      mInputMethod.setDebug(isDebug);
-    }
-    else if (item.getItemId() == R.id.action_toggle_recognizer)
-    {
-      boolean isSuperimposed = !isSuperimposed();
-      item.setTitle(isSuperimposed ? R.string.menu_recognizer_superimposed_on : R.string.menu_recognizer_superimposed_off);
-      setSuperimposed(isSuperimposed);
-    }
+    if (item.getItemId() == R.id.action_settings) {
+      SettingsFragment.Dialog settingsFragment = new SettingsFragment.Dialog();
+      settingsFragment.setOnDismissListener(() -> {
+        SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(MainActivity.this);
+        boolean isDebug = preferences.getBoolean(getString(R.string.preference_debug_key), getResources().getBoolean(R.bool.preference_debug_default));
+        mInputMethod.setDebug(isDebug);
 
+        boolean isSuperimposed = preferences.getBoolean(getString(R.string.preference_superimposed_key), getResources().getBoolean(R.bool.preference_superimposed_default));
+        setSuperimposed(isSuperimposed);
+
+        String language = preferences.getString(getString(R.string.preference_language_key), getResources().getString(R.string.preference_language_default));
+        mWriteToTypeManager.setLanguage(language);
+      });
+      settingsFragment.show(getSupportFragmentManager(), SettingsFragment.TAG);
+    }
     return super.onOptionsItemSelected(item);
   }
 

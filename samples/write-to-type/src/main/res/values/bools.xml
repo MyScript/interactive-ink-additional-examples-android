@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <bool name="preference_debug_default">false</bool>
+    <bool name="preference_superimposed_default">false</bool>
+
+</resources>
