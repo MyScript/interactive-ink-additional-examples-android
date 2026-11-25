@@ -3,6 +3,7 @@
 package com.myscript.iink.refinement.ui
 
 import android.annotation.SuppressLint
+import android.graphics.RectF
 import android.os.Bundle
 import android.util.Log
 import android.view.MotionEvent
@@ -25,17 +26,26 @@ import com.google.gson.JsonObject
 import com.google.ink.GoogleInkStroke
 import com.google.ink.GoogleInkStrokeView
 import com.myscript.iink.MimeType
+import com.myscript.iink.refinement.R
 import com.myscript.iink.refinement.databinding.DialogGenerationSettingsBinding
 import com.myscript.iink.refinement.databinding.MainActivityBinding
 import com.myscript.iink.refinement.generation.GenerationProfile
 import com.myscript.iink.refinement.generation.GenerationSettings
-import com.myscript.iink.refinement.generation.RefinementStrength
 import com.myscript.iink.refinement.generation.GenerationViewModel
 import com.myscript.iink.refinement.generation.GenerationViewModelFactory
+import com.myscript.iink.refinement.generation.RefinementMode
+import com.myscript.iink.refinement.generation.RefinementStrength
+import com.myscript.iink.refinement.ui.MainActivity.Companion.IDLE_REFINEMENT_DELAY_MS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -142,15 +152,22 @@ class MainActivity : AppCompatActivity() {
     private val strokeLock = Any()
     private val refinedStrokes = mutableListOf<String>()
     private val unrefinableStrokes = mutableListOf<String>()
+    /** App stroke ids handed to a refinement that has not completed yet. */
+    private val refiningStrokes = mutableSetOf<String>()
 
-    private var refinementJob: Job? = null
+    // Refinements run in the background, one line after the other, while the user keeps writing.
+    private val refinementJobs by lazy { SupervisorJob(lifecycleScope.coroutineContext.job) }
+    private val refinementMutex = Mutex()
+    /** Refines the current line once the user has stopped writing for [IDLE_REFINEMENT_DELAY_MS]. */
+    private var idleRefinementJob: Job? = null
 
     private var lastProfile: GenerationProfile = GenerationProfile()
 
     private var settingsDialog: AlertDialog? = null
 
     private fun cancelRefinement() {
-        refinementJob?.cancel()
+        refinementJobs.cancelChildren()
+        synchronized(strokeLock) { refiningStrokes.clear() }
         binding.progress.visibility = View.GONE
     }
 
@@ -164,116 +181,191 @@ class MainActivity : AppCompatActivity() {
                 && y >= canvasLocation[1] && y < canvasLocation[1] + binding.inkView.height
     }
 
-    override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
-        // Only putting the pen down on the canvas starts a new writing session: tapping the toolbar
-        // (settings, switches...) with the pen must not interrupt a refinement in progress.
-        if (ev?.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS && ev.action == MotionEvent.ACTION_DOWN && ev.isOnCanvas()) {
-            cancelRefinement()
+    /** Strokes written by the user that are neither refined, unrefinable, nor being refined. */
+    private fun pendingStrokes(): List<GoogleInkStroke> = synchronized(strokeLock) {
+        inkViewModel.strokes.value?.filterNot { googleInkStroke ->
+            googleInkStroke.refined || googleInkStroke.id in refinedStrokes || googleInkStroke.id in unrefinableStrokes || googleInkStroke.id in refiningStrokes
+        } ?: emptyList()
+    }
+
+    private fun GoogleInkStroke.bounds(): RectF? {
+        val inputs = stroke.inputs
+        if (inputs.size == 0) return null
+        val bounds = RectF(inputs[0].x, inputs[0].y, inputs[0].x, inputs[0].y)
+        for (index in 1 until inputs.size) {
+            bounds.union(inputs[index].x, inputs[index].y)
         }
+        return bounds
+    }
 
-        // Only lifting the pen off the canvas ends a writing session: tapping the toolbar or the
-        // switches with the pen must not schedule a refinement, or it would refine again the strokes
-        // an undo has just restored.
-        if (ev?.action == MotionEvent.ACTION_UP && ev.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS && ev.isOnCanvas()) {
-            refinementJob?.cancel()
-            refinementJob = lifecycleScope.launch(Dispatchers.IO) {
-                delay(300L)
+    /**
+     * Whether putting the pen down at ([x], [y]) (in ink view coordinates) starts a new line, compared to the
+     * line the pending strokes are being written on: the vertical band of the last pending stroke,
+     * extended with the pending strokes that overlap it.
+     */
+    private fun isNewLine(x: Float, y: Float, pendingStrokes: List<GoogleInkStroke>): Boolean {
+        val strokeBounds = pendingStrokes.mapNotNull { it.bounds() }
+        val line = RectF(strokeBounds.lastOrNull() ?: return false)
+        strokeBounds.forEach { bounds ->
+            if (bounds.top <= line.bottom && bounds.bottom >= line.top) {
+                line.union(bounds)
+            }
+        }
+        val minLineHeight = MIN_LINE_HEIGHT_MM / 25.4f * resources.displayMetrics.ydpi
+        val lineHeight = maxOf(line.height(), minLineHeight)
+        return when {
+            // Clearly below the line (allowing for punctuation and descenders).
+            y > line.bottom + lineHeight * 0.5f -> true
+            // Clearly above the line (allowing for accents and i-dots).
+            y < line.top - lineHeight -> true
+            // Back to the left in the lower part of the line: a new line written close below.
+            // Going back left within a line (i-dots, t-bars, accents) happens in its upper part.
+            else -> x < line.centerX() && y > line.top + line.height() * 0.6f
+        }
+    }
 
-                withContext(Dispatchers.Main) {
-                    binding.progress.visibility = View.VISIBLE
-                }
-
-                val notAlreadyRefinedGoogleId = synchronized(strokeLock) {
-                    inkViewModel.strokes.value?.filterNot { googleInkStroke -> googleInkStroke.refined || googleInkStroke.id in refinedStrokes || googleInkStroke.id in unrefinableStrokes }?.map { googleInkStroke -> googleInkStroke.id } ?: emptyList()
-                }.toMutableList()
-
-                val toRefineIInkId = inkViewModel.strokeIdsMapping.filter { mapEntry ->
-                    mapEntry.value in (notAlreadyRefinedGoogleId)
-                }.keys.toMutableList()
-
-                if (toRefineIInkId.isEmpty()) {
-                    withContext(Dispatchers.Main) {
-                        binding.progress.visibility = View.GONE
-                    }
-                    return@launch
-                }
-
-                val offscreenEditor = inkViewModel.offscreenEditor ?: return@launch
-
-                val generationExportParams = offscreenEditor.engine.createParameterSet().apply {
-                    setBoolean("export.jiix.strokes", true)
-                    setBoolean("export.jiix.text.lines", true)
-                    setBoolean("export.jiix.text.chars", true)
-                    setBoolean("export.jiix.text.words", true)
-                    setBoolean("export.jiix.bounding-box", true)
-                }
-
-                try {
-                    offscreenEditor.waitForIdle()
-                    val jiix = offscreenEditor.export_(toRefineIInkId.toTypedArray(), MimeType.JIIX, generationExportParams)
-
-                    val (_, nonTextIinkIds) = filterTextJiix(jiix)
-
-                    // Map non-text iink stroke IDs → Google Ink stroke IDs and mark as unrefinable
-                    val nonTextGoogleIds = nonTextIinkIds.mapNotNull { inkViewModel.strokeIdsMapping[it] }
-                    if (nonTextGoogleIds.isNotEmpty()) {
-                        synchronized(strokeLock) {
-                            toRefineIInkId -= nonTextIinkIds
-                            notAlreadyRefinedGoogleId -= nonTextGoogleIds.toSet()
-                            unrefinableStrokes += nonTextGoogleIds
-                        }
-                    }
-
-                    if (toRefineIInkId.isEmpty()) {
-                        withContext(Dispatchers.Main) {
-                            binding.progress.visibility = View.GONE
-                        }
-                        return@launch
-                    }
-
-                    val textJiix = offscreenEditor.export_(toRefineIInkId.toTypedArray(), MimeType.JIIX, generationExportParams)
-
-                    // Build a handwriting profile from only the strokes being refined
-                    val newProfile = if (binding.learnProfile.isChecked) {
-                        val iinkFileForProfile = inkViewModel.exportStrokesToTempFile(toRefineIInkId) ?: return@launch
-                        generationViewModel.buildProfile(iinkFileForProfile).also {
-                            if (it.isValid()) {
-                                lastProfile = it
-                            }
-                        }
-                    } else {
-                        GenerationProfile()
-                    }
-
-                    val newPointerEvents = generationViewModel.generate(textJiix, if (newProfile.isValid()) newProfile else lastProfile)
-                    if (newPointerEvents.isNotEmpty()) {
-                        val newStrokes = inkViewModel.replaceStrokes(newPointerEvents, toRefineIInkId.toList()) { animatedIds ->
-                            binding.inkView.setPendingAnimatedIds(animatedIds)
-                        }
-
-                        synchronized(strokeLock) {
-                            refinedStrokes += newStrokes
-                        }
-                    } else {
-                        synchronized(strokeLock) {
-                            unrefinableStrokes += notAlreadyRefinedGoogleId
-                        }
-                    }
-                } catch (e: IllegalArgumentException) {
-                    // The strokes captured for refinement may no longer be valid in the offscreen
-                    // editor by the time export_ runs (e.g. an undo or clear raced with this
-                    // refinement). Abandon this refinement attempt; the strokes stay un-refined and
-                    // will simply be retried on the next pen lift.
-                    Log.e(TAG, "Failed to export strokes for refinement", e)
-                }
-
-                withContext(Dispatchers.Main) {
-                    binding.progress.visibility = View.GONE
-                }
+    override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
+        // Tapping the toolbar (settings, switches...) with the pen must neither trigger nor interrupt a refinement.
+        if (ev?.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS && ev.isOnCanvas()) {
+            when (generationViewModel.settings.refinementMode) {
+                RefinementMode.SINGLE_LINE -> dispatchSingleLineRefinement(ev)
+                RefinementMode.PEN_UP -> dispatchPenUpRefinement(ev)
             }
         }
 
         return super.dispatchTouchEvent(ev)
+    }
+
+    /**
+     * [RefinementMode.SINGLE_LINE]: putting the pen down on a new line refines the line written so far, while the
+     * user keeps writing. Lifting the pen and not writing anymore refines the current line too.
+     */
+    private fun dispatchSingleLineRefinement(ev: MotionEvent) {
+        when (ev.action) {
+            MotionEvent.ACTION_DOWN -> {
+                val canvasLocation = IntArray(2)
+                binding.inkView.getLocationOnScreen(canvasLocation)
+                idleRefinementJob?.cancel()
+                val pendingStrokes = pendingStrokes()
+                if (pendingStrokes.isNotEmpty() && isNewLine(ev.rawX - canvasLocation[0], ev.rawY - canvasLocation[1], pendingStrokes)) {
+                    refineLine(pendingStrokes.map { it.id })
+                }
+            }
+            MotionEvent.ACTION_UP -> scheduleRefinement(IDLE_REFINEMENT_DELAY_MS)
+        }
+    }
+
+    /**
+     * [RefinementMode.PEN_UP]: lifting the pen refines everything written so far shortly after, and putting the
+     * pen down again starts a new writing session, which interrupts the refinement in progress.
+     */
+    private fun dispatchPenUpRefinement(ev: MotionEvent) {
+        when (ev.action) {
+            MotionEvent.ACTION_DOWN -> cancelRefinement()
+            MotionEvent.ACTION_UP -> scheduleRefinement(PEN_UP_REFINEMENT_DELAY_MS)
+        }
+    }
+
+    /** Refines the pending strokes once the pen has stayed up for [delayMs]. */
+    private fun scheduleRefinement(delayMs: Long) {
+        idleRefinementJob?.cancel()
+        idleRefinementJob = lifecycleScope.launch(refinementJobs) {
+            delay(delayMs)
+            val pendingStrokes = pendingStrokes()
+            if (pendingStrokes.isNotEmpty()) {
+                refineLine(pendingStrokes.map { it.id })
+            }
+        }
+    }
+
+    private fun refineLine(googleIds: List<String>) {
+        synchronized(strokeLock) { refiningStrokes += googleIds }
+        // Resolved now, on the main thread where the mapping is maintained.
+        val iinkIds = inkViewModel.strokeIdsMapping.filterValues { it in googleIds }.keys.toList()
+
+        lifecycleScope.launch(refinementJobs + Dispatchers.IO) {
+            try {
+                refinementMutex.withLock {
+                    withContext(Dispatchers.Main) {
+                        binding.progress.visibility = View.VISIBLE
+                    }
+                    refine(googleIds.toMutableList(), iinkIds.toMutableList())
+                }
+            } finally {
+                synchronized(strokeLock) { refiningStrokes -= googleIds.toSet() }
+                withContext(NonCancellable + Dispatchers.Main) {
+                    if (!refinementMutex.isLocked) binding.progress.visibility = View.GONE
+                }
+            }
+        }
+    }
+
+    private suspend fun refine(notAlreadyRefinedGoogleId: MutableList<String>, toRefineIInkId: MutableList<String>) {
+        if (toRefineIInkId.isEmpty()) return
+
+        val offscreenEditor = inkViewModel.offscreenEditor ?: return
+
+        val generationExportParams = offscreenEditor.engine.createParameterSet().apply {
+            setBoolean("export.jiix.strokes", true)
+            setBoolean("export.jiix.text.lines", true)
+            setBoolean("export.jiix.text.chars", true)
+            setBoolean("export.jiix.text.words", true)
+            setBoolean("export.jiix.bounding-box", true)
+        }
+
+        try {
+            offscreenEditor.waitForIdle()
+            val jiix = offscreenEditor.export_(toRefineIInkId.toTypedArray(), MimeType.JIIX, generationExportParams)
+
+            val (_, nonTextIinkIds) = filterTextJiix(jiix)
+
+            // Map non-text iink stroke IDs → Google Ink stroke IDs and mark as unrefinable
+            val nonTextGoogleIds = nonTextIinkIds.mapNotNull { inkViewModel.strokeIdsMapping[it] }
+            if (nonTextGoogleIds.isNotEmpty()) {
+                synchronized(strokeLock) {
+                    toRefineIInkId -= nonTextIinkIds
+                    notAlreadyRefinedGoogleId -= nonTextGoogleIds.toSet()
+                    unrefinableStrokes += nonTextGoogleIds
+                }
+            }
+
+            if (toRefineIInkId.isEmpty()) return
+
+            val textJiix = offscreenEditor.export_(toRefineIInkId.toTypedArray(), MimeType.JIIX, generationExportParams)
+
+            // Build a handwriting profile from only the strokes being refined
+            val newProfile = if (binding.learnProfile.isChecked) {
+                val iinkFileForProfile = inkViewModel.exportStrokesToTempFile(toRefineIInkId) ?: return
+                generationViewModel.buildProfile(iinkFileForProfile).also {
+                    if (it.isValid()) {
+                        lastProfile = it
+                    }
+                }
+            } else {
+                GenerationProfile()
+            }
+
+            val newPointerEvents = generationViewModel.generate(textJiix, if (newProfile.isValid()) newProfile else lastProfile)
+            if (newPointerEvents.isNotEmpty()) {
+                val newStrokes = inkViewModel.replaceStrokes(newPointerEvents, toRefineIInkId.toList()) { animatedIds ->
+                    binding.inkView.setPendingAnimatedIds(animatedIds)
+                }
+
+                synchronized(strokeLock) {
+                    refinedStrokes += newStrokes
+                }
+            } else {
+                synchronized(strokeLock) {
+                    unrefinableStrokes += notAlreadyRefinedGoogleId
+                }
+            }
+        } catch (e: IllegalArgumentException) {
+            // The strokes captured for refinement may no longer be valid in the offscreen
+            // editor by the time export_ runs (e.g. an undo, clear or erase gesture raced with this
+            // refinement). Abandon this refinement attempt; the strokes stay un-refined and
+            // will be retried when the next line is started.
+            Log.e(TAG, "Failed to export strokes for refinement", e)
+        }
     }
 
     private fun onRecognitionUpdate(recognitionFeedback: RecognitionFeedback) {
@@ -386,6 +478,17 @@ class MainActivity : AppCompatActivity() {
                 refinementStrengthValue.text = strength.label
                 settings.refinementStrength = strength
             })
+
+            refinementMode.check(when (settings.refinementMode) {
+                RefinementMode.SINGLE_LINE -> R.id.refinement_mode_single_line
+                RefinementMode.PEN_UP -> R.id.refinement_mode_pen_up
+            })
+            refinementMode.setOnCheckedChangeListener { _, checkedId ->
+                settings.refinementMode = when (checkedId) {
+                    R.id.refinement_mode_pen_up -> RefinementMode.PEN_UP
+                    else -> RefinementMode.SINGLE_LINE
+                }
+            }
         }
 
         settingsDialog = AlertDialog.Builder(this)
@@ -413,5 +516,14 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "MainActivity"
+
+        /** Smallest height assumed for a line of handwriting, so that a line made of flat strokes (dashes...) still has a height. */
+        private const val MIN_LINE_HEIGHT_MM = 5f
+
+        /** How long the pen must stay up before the current line is refined, when no new line is started. */
+        private const val IDLE_REFINEMENT_DELAY_MS = 2000L
+
+        /** How long the pen must stay up before everything written so far is refined, in [RefinementMode.PEN_UP]. */
+        private const val PEN_UP_REFINEMENT_DELAY_MS = 300L
     }
 }

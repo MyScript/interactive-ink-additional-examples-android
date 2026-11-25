@@ -25,6 +25,18 @@ enum class RefinementStrength(val value: String, val label: String) {
 }
 
 /**
+ * When the strokes written by the user are refined.
+ *
+ * [SINGLE_LINE] refines the previous line as soon as the pen is put down on a new one (or once the pen
+ * stays up for a while), without interrupting the user. [PEN_UP] refines everything written so far
+ * shortly after each pen up, and putting the pen down again cancels the refinement in progress.
+ */
+enum class RefinementMode(val value: String, val label: String) {
+    SINGLE_LINE("single-line", "Single line"),
+    PEN_UP("pen-up", "Pen up"),
+}
+
+/**
  * Persisted handwriting generation parameters, exposed by the settings panel.
  *
  * Values are stored as they are displayed (the SeekBar step for the stylization strength) so that
@@ -54,6 +66,13 @@ class GenerationSettings(private val preferences: SharedPreferences) {
                 ?: DEFAULT_REFINEMENT_STRENGTH
         set(value) = preferences.edit { putString(KEY_REFINEMENT_STRENGTH, value.value) }
 
+    /** When refinements are triggered; an app-side setting, not an iink parameter. */
+    var refinementMode: RefinementMode
+        get() = preferences.getString(KEY_REFINEMENT_MODE, null)
+                ?.let { stored -> RefinementMode.entries.firstOrNull { it.value == stored } }
+                ?: DEFAULT_REFINEMENT_MODE
+        set(value) = preferences.edit { putString(KEY_REFINEMENT_MODE, value.value) }
+
     companion object {
         const val PREFERENCES_NAME = "generation-settings"
 
@@ -64,9 +83,11 @@ class GenerationSettings(private val preferences: SharedPreferences) {
         const val STYLIZATION_STRENGTH_STEP_COUNT = 10
 
         val DEFAULT_REFINEMENT_STRENGTH = RefinementStrength.MEDIUM
+        val DEFAULT_REFINEMENT_MODE = RefinementMode.SINGLE_LINE
         private const val DEFAULT_STYLIZATION_STRENGTH_STEP = 0
 
         private const val KEY_STYLIZATION_STRENGTH = "stylization-strength-step"
         private const val KEY_REFINEMENT_STRENGTH = "refinement-strength"
+        private const val KEY_REFINEMENT_MODE = "refinement-mode"
     }
 }
