@@ -5,9 +5,9 @@
 
 rootProject.name = 'myscript.iink.samples.android.java'
 
-gradle.ext.iinkVersionCode = 4500
-gradle.ext.iinkVersionName = "4.5.0"
-gradle.ext.iinkResourcesURL = "https://download.myscript.com/iink/recognitionAssets_iink_4.5"
+gradle.ext.iinkVersionCode = 4600
+gradle.ext.iinkVersionName = "4.6.0"
+gradle.ext.iinkResourcesURL = "https://download.myscript.com/iink/recognitionAssets_iink_4.6"
 
 def projects = [
         // samples
@@ -18,6 +18,7 @@ def projects = [
         ':offscreen-interactivity'    : file("$settingsDir/offscreen-interactivity"),
         ':keyboard-input'             : file("$settingsDir/keyboard-input"),
         ':hwgeneration'               : file("$settingsDir/hwgeneration"),
+        ':refinement'                 : file("$settingsDir/refinement"),
         // MyScript certificate -> this should be empty
         ':myscript-certificate'       : file("$settingsDir/certificate"),
         // MyScript iink UI reference implementation.
