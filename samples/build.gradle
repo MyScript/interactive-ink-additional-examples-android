@@ -103,6 +103,7 @@ subprojects {
 allprojects {
     repositories {
         google()
+        maven { url = uri("https://maven.myscript.com") }
         mavenCentral()
     }
 
