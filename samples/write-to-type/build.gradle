@@ -6,6 +6,8 @@ plugins {
     id 'com.android.application'
 }
 
+ext.additionalLanguages = ["zh_CN"]
+
 android {
     namespace 'com.myscript.iink.samples.writetotype'
     compileSdk Versions.compileSdk
@@ -20,10 +22,11 @@ android {
 
 dependencies {
     implementation "androidx.core:core-ktx:${Versions.androidx_core}"
+    implementation "androidx.preference:preference:${Versions.androidx_preference}"
+    implementation "androidx.fragment:fragment:${Versions.androidx_fragment}"
 
     implementation project(':UIReferenceImplementation')
     implementation project(':myscript-certificate')
 
-    implementation "androidx.appcompat:appcompat:${Versions.appcompat}"
     implementation "com.google.code.gson:gson:${Versions.gson}"
 }

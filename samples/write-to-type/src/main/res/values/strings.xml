@@ -7,19 +7,33 @@
     <string name="app_name">Write To Type sample</string>
     <string name="log_view_title">[LOG VIEW]</string>
 
-    <string name="menu_reset">Reset</string>
-    <string name="menu_debug_off">Enable Debug</string>
-    <string name="menu_debug_on">Disable Debug</string>
-    <string name="menu_recognizer_superimposed_off">Enable superimposed</string>
-    <string name="menu_recognizer_superimposed_on">Disable superimposed</string>
-
     <string name="sample_empty" />
     <string name="sample_single_line">Hello, how are you!</string>
     <string name="sample_multi_line">Sticky Memo\n- It\'s good for a short memo.\n- Great!!</string>
+
+    <string name="menu_reset">Reset</string>
+    <string name="menu_settings">Settings</string>
+
+    <string name="preference_debug_title">Debug</string>
+    <string name="preference_debug_off">Enable Debug</string>
+    <string name="preference_debug_on">Disable Debug</string>
+
+    <string name="preference_superimposed_title">Superimposed</string>
+    <string name="preference_superimposed_off">Enable superimposed</string>
+    <string name="preference_superimposed_on">Disable superimposed</string>
 
     <string-array name="default_edittext">
         <item>@string/sample_empty</item>
         <item>@string/sample_single_line</item>
         <item>@string/sample_multi_line</item>
+    </string-array>
+
+    <string name="preference_settings_title">Settings</string>
+
+    <string name="preference_language_title">Language</string>
+    <string name="preference_language_summary">Pick a language</string>
+    <string-array name="preference_translate_languages">
+        <item>English</item>
+        <item>Chinese</item>
     </string-array>
 </resources>

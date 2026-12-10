@@ -17,6 +17,7 @@ object Versions {
     // android
     const val androidx_core = "1.18.0"
     const val androidx_activity = "1.13.0"
+    const val androidx_fragment = "1.9.1"
     const val androidx_cardview = "1.0.0"
     const val androidx_preference = "1.2.0"
     const val androidx_lifecycle = "2.6.1"
