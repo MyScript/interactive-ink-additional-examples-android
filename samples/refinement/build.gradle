@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.myscript.iink.refinement'
+
+    compileSdk Versions.compileSdk
+
+    buildFeatures {
+        viewBinding true
+    }
+
+    defaultConfig {
+        minSdk Versions.minSdk
+        targetSdk Versions.targetSdk
+
+        applicationId 'com.myscript.iink.refinement'
+
+        versionCode project.ext.iinkVersionCode
+        versionName project.ext.iinkVersionName
+    }
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:${Versions.appcompat}"
+    implementation "androidx.activity:activity-ktx:${Versions.androidx_activity}"
+    implementation "androidx.core:core-ktx:${Versions.androidx_core}"
+    implementation "com.google.android.material:material:${Versions.material}"
+    implementation "com.google.code.gson:gson:${Versions.gson}"
+
+    implementation "androidx.lifecycle:lifecycle-runtime-ktx:${Versions.androidx_lifecycle}"
+    implementation "androidx.lifecycle:lifecycle-viewmodel-ktx:${Versions.androidx_lifecycle}"
+    implementation "androidx.lifecycle:lifecycle-livedata-ktx:${Versions.androidx_lifecycle}"
+
+    implementation project(':UIReferenceImplementation')
+    implementation project(':myscript-certificate')
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.1'
+    testImplementation 'androidx.arch.core:core-testing:2.2.0'
+
+    implementation "androidx.ink:ink-authoring:${Versions.google_ink}"
+    implementation "androidx.ink:ink-brush:${Versions.google_ink}"
+    implementation "androidx.ink:ink-geometry:${Versions.google_ink}"
+    implementation "androidx.ink:ink-nativeloader:${Versions.google_ink}"
+    implementation "androidx.ink:ink-rendering:${Versions.google_ink}"
+    implementation "androidx.ink:ink-strokes:${Versions.google_ink}"
+    implementation "androidx.input:input-motionprediction:${Versions.input}"
+}
