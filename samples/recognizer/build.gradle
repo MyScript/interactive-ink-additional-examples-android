@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace 'com.myscript.iink.samples.batchmode'
+    namespace 'com.myscript.iink.samples.recognizer'
 
     compileSdk Versions.compileSdk
 
@@ -15,7 +15,7 @@ android {
         minSdk Versions.minSdk
         targetSdk Versions.targetSdk
 
-        applicationId 'com.myscript.iink.samples.batchmode'
+        applicationId 'com.myscript.iink.samples.recognizer'
         versionCode project.ext.iinkVersionCode
         versionName project.ext.iinkVersionName
 
@@ -27,6 +27,7 @@ dependencies {
     implementation "androidx.core:core-ktx:${Versions.androidx_core}"
     implementation "androidx.activity:activity-ktx:${Versions.androidx_activity}"
     implementation "androidx.appcompat:appcompat:${Versions.appcompat}"
+    implementation "androidx.lifecycle:lifecycle-runtime-ktx:${Versions.androidx_lifecycle}"
     implementation "com.google.android.material:material:${Versions.material}"
     implementation "com.google.code.gson:gson:${Versions.gson}"
 

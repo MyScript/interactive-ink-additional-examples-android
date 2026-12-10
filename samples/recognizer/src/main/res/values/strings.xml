@@ -1,0 +1,45 @@
+<resources>
+    <string name="app_name">Recognizer</string>
+
+    <string name="app_error_invalid_certificate_title">Invalid certificate</string>
+    <string name="app_error_invalid_certificate_message">Please check certificate data provided at Engine creation.</string>
+
+    <string name="input_title">Input ink</string>
+    <string name="sample_raw_content">Mixed</string>
+    <string name="sample_text">Text</string>
+    <string name="sample_math">Math</string>
+    <string name="sample_diagram">Diagram</string>
+    <string name="input_embedded_description">Embedded sample, or pick your own pointerEvents.json file (same format as the batch-mode sample, coordinates in mm).</string>
+    <string name="input_custom_file_description">Custom file selected.</string>
+    <string name="input_pick_file_button">Choose file</string>
+    <string name="input_remove_file_button">Remove custom file</string>
+
+    <string name="classification_title">Classification types</string>
+    <string name="classification_description">Content types the ink classifier may detect.</string>
+    <string name="recognition_title">Recognition types</string>
+    <string name="recognition_description">Classified blocks that also get a recognition result (label).</string>
+    <string name="type_text">Text</string>
+    <string name="type_math">Math</string>
+    <string name="type_shape">Shape</string>
+    <string name="type_drawing">Drawing</string>
+
+    <string name="mode_title">Mode</string>
+    <string name="mode_batch">Batch</string>
+    <string name="mode_incremental">Incremental</string>
+
+    <string name="output_title">Output</string>
+    <string name="output_strokes">Include strokes in JIIX</string>
+
+    <string name="execute">Recognize!</string>
+
+    <string name="result_title">Result</string>
+    <string name="result_stats">%1$d strokes · %2$s · %3$d ms · %4$d result notification(s)</string>
+    <string name="result_empty">Nothing recognized.</string>
+    <string name="result_view_jiix">View JIIX</string>
+    <string name="result_save_jiix">Save JIIX</string>
+    <string name="result_jiix_title">JIIX result</string>
+    <string name="result_saved">JIIX saved</string>
+
+    <string name="error_title">Recognition error</string>
+    <string name="error_no_stroke">The input file contains no stroke.</string>
+</resources>

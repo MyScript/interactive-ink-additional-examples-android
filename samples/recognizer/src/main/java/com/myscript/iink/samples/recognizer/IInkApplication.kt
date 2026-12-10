@@ -1,4 +1,7 @@
-package com.myscript.iink.samples.batchmode
+/*
+ * Copyright (c) MyScript. All rights reserved.
+ */
+package com.myscript.iink.samples.recognizer
 
 import android.app.Application
 import com.myscript.certificate.MyCertificate
@@ -9,15 +12,21 @@ class IInkApplication : Application() {
     companion object {
         private var engine: Engine? = null
 
+        @Synchronized
         fun getEngine(): Engine? {
             if (engine == null) {
-                engine = Engine.create(MyCertificate.getBytes())
+                engine = try {
+                    Engine.create(MyCertificate.getBytes())
+                } catch (e: Exception) {
+                    null
+                }
             }
             return engine
         }
 
         fun close() {
             engine?.close()
+            engine = null
         }
     }
 
